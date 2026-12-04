@@ -96,7 +96,7 @@ export default function App() {
         <textarea id="app-prompt" value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="e.g. A school management app where teachers can share assignments and students can track their progress…" />
         <div className="prompt-card-bottom">
           <span>Be as clear as you like. You can refine it later.</span>
-          <button className="simple-generate" onClick={generate} disabled={!prompt.trim() || busy}>{busy ? <span className="simple-spinner"/> : <Sparkles size={17}/>} {busy ? "Building…" : "Generate"}</button>
+          <button className="simple-generate" onClick={() => generate("create")} disabled={!prompt.trim() || busy}>{busy ? <span className="simple-spinner"/> : <Sparkles size={17}/>} {busy ? "Building…" : "Generate"}</button>
         </div>
       </section>
 
