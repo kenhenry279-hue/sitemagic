@@ -62,7 +62,8 @@ export async function handler(event) {
     if (!html.toLowerCase().includes("<html") || !html.toLowerCase().includes("</html>")) {
       return reply(502, { error: "The AI response was incomplete. Please try again with a shorter description." });
     }
-    const title = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]?.replace(/<[^>]+>/g, "").trim();
+    const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const title = titleMatch?.[1]?.replace(/<[^>]+>/g, "").trim();
     return reply(200, { html, name: title || prompt.slice(0, 32) });
   } catch {
     return reply(502, { error: "Could not reach Groq. Please try again shortly." });
