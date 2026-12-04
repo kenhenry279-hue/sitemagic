@@ -5,6 +5,33 @@ import { makeDemoHtml } from "./lib/demo";
 import type { Project } from "./lib/types";
 
 const starterPrompt = "Build a student task planner with a dashboard, task lists, priorities and due dates.";
+function makePreviewDocument(html: string) {
+  const compatibilityScript = `<script>
+    (() => {
+      function createMemoryStorage() {
+        const values = Object.create(null);
+        return {
+          getItem(key) { return Object.prototype.hasOwnProperty.call(values, String(key)) ? values[String(key)] : null; },
+          setItem(key, value) { values[String(key)] = String(value); },
+          removeItem(key) { delete values[String(key)]; },
+          clear() { Object.keys(values).forEach(key => delete values[key]); },
+          key(index) { return Object.keys(values)[index] ?? null; },
+          get length() { return Object.keys(values).length; }
+        };
+      }
+      try { Object.defineProperty(window, "localStorage", { configurable: true, value: createMemoryStorage() }); } catch {}
+      try { Object.defineProperty(window, "sessionStorage", { configurable: true, value: createMemoryStorage() }); } catch {}
+    })();
+  <\/script>`;
+  if (/<head(?:\\s[^>]*)?>/i.test(html)) {
+    return html.replace(/<head(?:\\s[^>]*)?>/i, match => match + compatibilityScript);
+  }
+  if (/<html(?:\\s[^>]*)?>/i.test(html)) {
+    return html.replace(/<html(?:\\s[^>]*)?>/i, match => match + "<head>" + compatibilityScript + "</head>");
+  }
+  return "<!doctype html><html><head>" + compatibilityScript + "</head><body>" + html + "</body></html>";
+}
+
 const starterProject: Project = {
   id: "welcome", name: "Welcome preview", prompt: starterPrompt,
   html: makeDemoHtml(starterPrompt, "Your first application"), updatedAt: new Date().toISOString()
@@ -22,6 +49,7 @@ export default function App() {
   const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [showCode, setShowCode] = useState(false);
   const preview = useMemo(() => active?.html || starterProject.html, [active]);
+  const previewDocument = useMemo(() => makePreviewDocument(preview), [preview]);
 
   function save(project: Project) {
     saveLocalProject(project);
@@ -113,7 +141,7 @@ export default function App() {
       {active && <section className="simple-result">
         <div className="result-heading"><div><span className="result-kicker">YOUR LATEST BUILD</span><h2>{active.name}</h2></div><button className="new-build" onClick={() => {setActive(null);setPrompt("");setNotice("");}}>＋ New app</button></div>
         <div className="result-tools"><button className={!showCode ? "tool-active" : ""} onClick={() => setShowCode(false)}><Eye size={15}/> Preview</button><button className={showCode ? "tool-active" : ""} onClick={() => setShowCode(true)}><Code2 size={15}/> Code</button><span className="tool-spacer"/><button className={device === "desktop" ? "tool-active" : ""} onClick={() => setDevice("desktop")} aria-label="Desktop"><Monitor size={16}/></button><button className={device === "tablet" ? "tool-active" : ""} onClick={() => setDevice("tablet")} aria-label="Tablet"><Tablet size={16}/></button><button className={device === "mobile" ? "tool-active" : ""} onClick={() => setDevice("mobile")} aria-label="Mobile"><Smartphone size={16}/></button><button className="external-preview" onClick={() => {const w=window.open();if(w){w.document.write(preview);w.document.close();}}} aria-label="Open preview"><ArrowUpRight size={16}/></button></div>
-        <div className="simple-preview-area">{showCode ? <pre className="simple-code">{preview}</pre> : <iframe title="Application preview" className={"simple-frame frame-"+device} srcDoc={preview} sandbox="allow-scripts allow-forms"/>}</div>
+        <div className="simple-preview-area">{showCode ? <pre className="simple-code">{preview}</pre> : <iframe title="Application preview" className={"simple-frame frame-"+device} srcDoc={previewDocument} sandbox="allow-scripts allow-forms"/>}</div>
         <div className="edit-app-panel"><label htmlFor="edit-prompt">Want to change something?</label><div className="edit-app-row"><input id="edit-prompt" value={editPrompt} onChange={e => setEditPrompt(e.target.value)} placeholder="e.g. Add a dark mode and a student profile page…" /><button className="simple-generate" onClick={() => generate("edit")} disabled={!editPrompt.trim() || busy}>{busy ? "Working…" : "Update app"}</button></div><p>Describe the change in plain language. The AI will update this application.</p></div>
       </section>}
     </main>
