@@ -14,6 +14,7 @@ export default function App() {
   const [projects, setProjects] = useState<Project[]>(() => getLocalProjects());
   const [active, setActive] = useState<Project | null>(() => getLocalProjects()[0] || null);
   const [prompt, setPrompt] = useState("");
+  const [editPrompt, setEditPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -30,8 +31,8 @@ export default function App() {
     setShowProjects(false);
   }
 
-  async function generate() {
-    const request = prompt.trim();
+  async function generate(mode: "create" | "edit" = "create") {
+    const request = (mode === "edit" ? editPrompt : prompt).trim();
     if (!request || busy) return;
     setBusy(true);
     setNotice("Building your application…");
@@ -39,7 +40,7 @@ export default function App() {
       const response = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: request, mode: "create" })
+        body: JSON.stringify({ prompt: request, mode, currentHtml: mode === "edit" ? active?.html : undefined })
       });
       if (!response.ok) throw new Error("AI generation is not configured.");
       const data = await response.json() as { html?: string; name?: string };
@@ -51,16 +52,7 @@ export default function App() {
       save(project);
       setPrompt("");
       setNotice("Your application is ready.");
-    } catch {
-      const project: Project = {
-        id: crypto.randomUUID(), name: request.split(" ").slice(0, 5).join(" "),
-        prompt: request, html: makeDemoHtml(request, request.split(" ").slice(0, 5).join(" ")),
-        updatedAt: new Date().toISOString()
-      };
-      save(project);
-      setPrompt("");
-      setNotice("Demo preview created. Full AI generation still needs to be connected.");
-    } finally {
+    } catch (error) {\n      setNotice(error instanceof Error ? error.message : "Generation failed. Please try again.");\n    } finally {
       setBusy(false);
     }
   }
@@ -117,7 +109,7 @@ export default function App() {
       {active && <section className="simple-result">
         <div className="result-heading"><div><span className="result-kicker">YOUR LATEST BUILD</span><h2>{active.name}</h2></div><button className="new-build" onClick={() => {setActive(null);setPrompt("");setNotice("");}}>＋ New app</button></div>
         <div className="result-tools"><button className={!showCode ? "tool-active" : ""} onClick={() => setShowCode(false)}><Eye size={15}/> Preview</button><button className={showCode ? "tool-active" : ""} onClick={() => setShowCode(true)}><Code2 size={15}/> Code</button><span className="tool-spacer"/><button className={device === "desktop" ? "tool-active" : ""} onClick={() => setDevice("desktop")} aria-label="Desktop"><Monitor size={16}/></button><button className={device === "tablet" ? "tool-active" : ""} onClick={() => setDevice("tablet")} aria-label="Tablet"><Tablet size={16}/></button><button className={device === "mobile" ? "tool-active" : ""} onClick={() => setDevice("mobile")} aria-label="Mobile"><Smartphone size={16}/></button><button className="external-preview" onClick={() => {const w=window.open();if(w){w.document.write(preview);w.document.close();}}} aria-label="Open preview"><ArrowUpRight size={16}/></button></div>
-        <div className="simple-preview-area">{showCode ? <pre className="simple-code">{preview}</pre> : <iframe title="Application preview" className={"simple-frame frame-"+device} srcDoc={preview} sandbox="allow-scripts allow-forms"/>}</div>
+        <div className="simple-preview-area">{showCode ? <pre className="simple-code">{preview}</pre> : <iframe title="Application preview" className={"simple-frame frame-"+device} srcDoc={preview} sandbox="allow-scripts allow-forms"/>}</div>\n        <div className="edit-app-panel"><label htmlFor="edit-prompt">Want to change something?</label><div className="edit-app-row"><input id="edit-prompt" value={editPrompt} onChange={e => setEditPrompt(e.target.value)} placeholder="e.g. Add a dark mode and a student profile page…" /><button className="simple-generate" onClick={() => generate("edit")} disabled={!editPrompt.trim() || busy}>{busy ? "Working…" : "Update app"}</button></div><p>Describe the change in plain language. The AI will update this application.</p></div>
       </section>}
     </main>
     <footer className="simple-footer"><span>© 2026 SiteMagic</span><span>Ideas into applications.</span></footer>
